@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Turns a voice pack made for GTA V on PC into two files for gtav-nx. Works in your browser, nothing is uploaded.">
+<meta name="color-scheme" content="light dark">
+<title>GTA V voice pack converter for gtav-nx</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>GTA V voice pack converter</h1>
+  <p class="lede">Turns a voice pack made for GTA V on PC into two files for
+    <a href="https://github.com/LoLrD/gtav-nx">gtav-nx</a> on the Switch. It all happens in your browser: nothing is
+    uploaded, and there are no game sounds on this page.</p>
+</header>
+
+<main>
+  <div class="steps">
+    <section id="step-pack">
+      <h2>Choose the voice pack</h2>
+      <div id="drop" class="drop">
+        <p>Drop a <b>.zip</b>, a <b>.7z</b> or a folder with <b>.awc</b> files here</p>
+        <div class="buttons">
+          <button type="button" id="pick-archive">Choose a file</button>
+          <button type="button" id="pick-folder" class="plain">Choose a folder</button>
+        </div>
+        <input type="file" id="archive" accept=".zip,.7z" hidden>
+        <input type="file" id="folder" webkitdirectory hidden>
+      </div>
+      <p class="hint">Installers (.exe) are never run. If the pack has one, look for the .7z or .zip next to it.</p>
+      <div id="report" aria-live="polite" hidden></div>
+    </section>
+
+    <section id="step-game">
+      <h2>Check your game version <span class="tag">optional</span></h2>
+      <p>The result is for the Xbox 360 game<span id="version"></span>. With other files nothing breaks: you hear the
+        original voices, and the log in <code>switch/gtav-nx/logs</code> says the file “was made for another version”.</p>
+      <div class="buttons">
+        <button type="button" id="pick-game" class="plain">Check my game files</button>
+        <input type="file" id="game" accept=".rpf" multiple hidden>
+      </div>
+      <p class="hint">Pick <code>audio_misc.rpf</code> and <code>audio_cs.rpf</code> together, from
+        <code>switch/gtav-nx/data/game/sfx</code>. Only the size and the first 64 KB are read.</p>
+      <div id="game-result" aria-live="polite" hidden></div>
+    </section>
+
+    <section id="step-make">
+      <h2>Convert</h2>
+      <p id="make-note">Choose a voice pack first.</p>
+      <div class="buttons">
+        <button type="button" id="start" disabled>Start</button>
+        <button type="button" id="pause" class="plain" hidden>Pause</button>
+      </div>
+      <div id="work" hidden>
+        <progress id="bar" max="1" value="0"></progress>
+        <p id="work-note" class="numbers"></p>
+      </div>
+      <p id="trouble" class="trouble" role="alert" hidden></p>
+    </section>
+
+    <section id="step-save" hidden>
+      <h2 id="save-title">Save the two files</h2>
+      <div id="results"></div>
+      <ol class="how">
+        <li><span id="how-copy">Copy both files</span> to <code>sd:/switch/gtav-nx/data/game/sfx/</code>, next to <code>audio_misc.rpf</code> and
+          <code>audio_cs.rpf</code>.</li>
+        <li>Keep the original files. <span id="how-new">The new ones hold only the voices.</span></li>
+        <li>To get the original voices back, <span id="how-back">delete the two new files</span>.</li>
+      </ol>
+      <div class="buttons">
+        <button type="button" id="save-left" class="plain">Save the list of what stays in the game’s language</button>
+        <button type="button" id="clean" class="plain">Delete the copies kept in this browser</button>
+      </div>
+    </section>
+  </div>
+
+  <aside>
+    <h2>What voice packs work</h2>
+    <ul>
+      <li>Packs for GTA V on PC, in any language, that <b>replace the game’s own lines</b>. Mods that play their own sounds
+        over the game do not work.</li>
+      <li>The files inside are <b>.awc</b>, with the original numbers of the lines. If the pack is in .rpf files, unpack them
+        first, for example with OpenIV.</li>
+      <li>The sound inside is <b>MP3, ADPCM or PCM</b>. Other formats are named and skipped.</li>
+      <li>Tried with a pack for GTA V <b>Enhanced</b>. Packs for Legacy should work, but nobody has tried one yet.</li>
+      <li>Lines the Xbox 360 version does not have are skipped. Lines the pack does not have stay in the game’s language.</li>
+    </ul>
+    <h2>What you need</h2>
+    <ul>
+      <li>A <b>gtav-nx newer than 0.3.0</b>, with support for voice mods.</li>
+      <li>A computer with Chrome, Edge or another browser made from Chromium. Firefox and Safari have not been tried.</li>
+      <li>Free disk space: about twice the size of the result.</li>
+    </ul>
+  </aside>
+</main>
+
+<footer>
+  <p>Instead of your game files the page uses a table of numbers: where each line is in the game’s files, its number, its
+    length and its sample rate. There is no sound, text or any other part of the game in it.</p>
+  <p>Free software, GPL-3.0. Uses <a href="thirdparty/opus/COPYING">libopus</a> and
+    <a href="thirdparty/minimp3/LICENSE">minimp3</a>: <a href="NOTICES.md">notices</a>. Not connected with Rockstar Games or
+    Take-Two.</p>
+</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>
