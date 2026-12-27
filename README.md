@@ -55,7 +55,7 @@ and plays the original voices if they differ. The page never asks for the game's
 - Lines that the Xbox 360 version does not have are skipped.
 
 Copy the two files next to `audio_misc.rpf` and `audio_cs.rpf` in `sd:/switch/gtav-nx/data/game/sfx/` and keep the
-originals. Delete the two files to get the original voices back. It needs a gtav-nx newer than 0.3.0.
+originals. Delete the two files to get the original voices back. It needs gtav-nx 0.4.0 or newer.
 
 ## Building the WebAssembly part
 
