@@ -22,7 +22,7 @@ async function store(path, data) {
 parentPort.on('message', async ({ name, voice, archive, bank, part }) => {
   try {
     const file = voice.entry ? archived(await shared(voice.path), voice.inside, voice.entry, core) : await openFile(voice.path);
-    const { blob, patches, ...rest } = await makeBank(core, file, await shared(archive), bank, workerData);
+    const { blob, patches, ...rest } = await makeBank(core, file, archive && await shared(archive), bank, workerData);
     await file.close?.();
     await store(`${part}.blob`, blob);
     await store(`${part}.json`, JSON.stringify({ ...rest, patches: patches.map(([at, bytes]) => [at, Buffer.from(bytes).toString('base64')]) }));

@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, open, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { availableParallelism } from 'node:os';
 import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { Worker } from 'node:worker_threads';
 
@@ -11,6 +12,7 @@ import { Finder, scanArchive } from '../lib/game.js';
 import { ARCHIVES, FIRST_ID, look } from '../lib/job.js';
 import { runPool } from '../lib/pool.js';
 import { archived, listArchive } from '../lib/source.js';
+import { openTable } from '../lib/table.js';
 import { overlayHead } from '../lib/xmop.js';
 import { listVoices, openFile } from './files.mjs';
 
@@ -18,15 +20,16 @@ const { values: options, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     sfx: { type: 'string' },
-    hints: { type: 'string', default: new URL('../data/hints.json', import.meta.url).pathname },
+    table: { type: 'string', default: fileURLToPath(new URL('../data/table-1.bin', import.meta.url)) },
+    hints: { type: 'string', default: fileURLToPath(new URL('../data/hints.json', import.meta.url)) },
     jobs: { type: 'string', default: String(availableParallelism()) },
     bitrate: { type: 'string', default: '48000' },
     seconds: { type: 'string', default: 'Infinity' },
   },
 });
 const [pack, out] = positionals.map((path) => resolve(path));
-if (!pack || !out || !options.sfx) {
-  console.error('node cli/convert.mjs VOICES OUTPUT_FOLDER --sfx GAME_SFX_FOLDER [--jobs N] [--bitrate 48000] [--seconds N]');
+if (!pack || !out) {
+  console.error('node cli/convert.mjs VOICES OUTPUT_FOLDER [--sfx GAME_SFX_FOLDER | --table FILE] [--jobs N] [--bitrate 48000] [--seconds N]');
   console.error('VOICES: a folder with .awc files, a .zip or a .7z');
   process.exit(2);
 }
@@ -38,12 +41,7 @@ const work = join(out, `work-${bitrate}`);
 await mkdir(work, { recursive: true });
 const partOf = (name) => join(work, name.replaceAll(/[\\/]/g, '~'));
 
-const archives = [];
-for (const name of ARCHIVES) {
-  const file = await openFile(join(options.sfx, name));
-  archives.push(await scanArchive(name, file));
-  await file.close();
-}
+const archives = options.sfx ? await scanAll(options.sfx) : await openTable(await readFile(options.table));
 const finder = new Finder(archives.flatMap((archive) => archive.banks));
 const core = await openCore(await readFile(new URL('../wasm/voice.wasm', import.meta.url)));
 const voices = await listPack(pack);
@@ -55,6 +53,16 @@ for (const [name, voice] of voices) {
   await file.close?.();
   if (why) left.push([name, '', why]);
   else found.set(name, bank);
+}
+
+async function scanAll(folder) {
+  const scanned = [];
+  for (const name of ARCHIVES) {
+    const file = await openFile(join(folder, name));
+    scanned.push(await scanArchive(name, file));
+    await file.close();
+  }
+  return scanned;
 }
 
 async function listPack(path) {
@@ -85,7 +93,7 @@ if (jobs.length) {
     }
     const bank = found.get(name);
     const { path, inside, entry } = voices.get(name);
-    worker.postMessage({ name, voice: { path, inside, entry }, archive: resolve(options.sfx, bank.archive), bank, part: partOf(name) });
+    worker.postMessage({ name, voice: { path, inside, entry }, archive: options.sfx && resolve(options.sfx, bank.archive), bank: bank.detail?.() ?? bank, part: partOf(name) });
     const [answer] = await once(worker, 'message');
     if (answer.error) throw new Error(`${name}: ${answer.error}`);
   });
@@ -101,7 +109,9 @@ for (const archive of archives) {
   const parts = await Promise.all(mine.map(async (name) => JSON.parse(await readFile(`${partOf(name)}.json`, 'utf8'))));
   parts.forEach((part, k) => left.push(...part.refused.map(([ident, why]) => [mine[k], ident.toString(16).padStart(8, '0'), why])));
   const patches = parts.flatMap((part) => part.patches.map(([at, text]) => [at, Buffer.from(text, 'base64')]));
-  const head = overlayHead(archive, FIRST_ID[archive.name], parts.flatMap((part) => part.sounds), patches, parts.flatMap((part) => part.moves));
+  const sounds = parts.flatMap((part) => part.sounds);
+  if (!sounds.length) continue;
+  const head = overlayHead(archive, FIRST_ID[archive.name], sounds, patches, parts.flatMap((part) => part.moves));
   const target = join(out, `${archive.name}.xmop`);
   const file = await open(`${target}.new`, 'w');
   await file.write(head.bytes);
@@ -113,7 +123,7 @@ for (const archive of archives) {
   await file.close();
   if (size !== head.size) throw new Error(`${target}: ${size} bytes, ${head.size} expected`);
   await rename(`${target}.new`, target);
-  console.log(`${archive.name}.xmop: ${size} bytes, ${parts.reduce((sum, part) => sum + part.sounds.length, 0)} sounds, ${head.segments} segments`);
+  console.log(`${archive.name}.xmop: ${size} bytes, ${sounds.length} sounds, ${head.segments} segments`);
 }
 await writeFile(join(out, 'left.csv'), ['file,sound,why', ...left.map((row) => row.join(','))].join('\n') + '\n');
 await rm(work, { recursive: true });

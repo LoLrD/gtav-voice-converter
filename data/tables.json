@@ -1,0 +1,17 @@
+[
+  {
+    "file": "table-1.bin",
+    "archives": [
+      {
+        "name": "audio_misc.rpf",
+        "size": 2762117120,
+        "hash": "8f4fd0d075b9e035"
+      },
+      {
+        "name": "audio_cs.rpf",
+        "size": 666355712,
+        "hash": "549ff82cb06037f3"
+      }
+    ]
+  }
+]

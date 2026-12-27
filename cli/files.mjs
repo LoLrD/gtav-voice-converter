@@ -5,6 +5,7 @@ export async function openFile(path) {
   const handle = await open(path);
   const { size } = await handle.stat();
   return {
+    key: path,
     size,
     async read(at, length) {
       const bytes = new Uint8Array(length);
