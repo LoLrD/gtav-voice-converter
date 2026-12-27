@@ -3,17 +3,21 @@
 Turns a voice pack made for GTA V on PC into two files for [gtav-nx](https://github.com/LoLrD/gtav-nx), which plays the
 Xbox 360 version of the game. The voices are read from your own pack and nothing is uploaded.
 
+**Open the page: <https://lolrd.github.io/gtav-voice-converter/>**
+
 ## The page
 
-`index.html` does everything in the browser: choose a voice pack, press Start, save the two files. It has no build step.
-To run it on your own computer:
+The [page](https://lolrd.github.io/gtav-voice-converter/) does everything in the browser: choose a voice pack, press Start,
+save the two files. Tried in Chromium only. Work that was stopped goes on from the same place when you choose the same pack
+again.
+
+It can also run on your own computer. There is no build step:
 
 ```bash
 node cli/serve.mjs
 ```
 
-Then open `http://localhost:8931/`. Tried in Chromium only. Work that was stopped goes on from the same place when you
-choose the same pack again.
+Then open `http://localhost:8931/`.
 
 ## Command line
 
