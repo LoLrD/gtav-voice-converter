@@ -80,14 +80,9 @@ class Helper {
 const state = { table: null, tableHash: null, pack: null, report: null, folder: null, running: false, paused: false, wake: null };
 
 async function open() {
-  const [{ file, archives }] = await (await fetch('data/tables.json')).json();
+  const [{ file }] = await (await fetch('data/tables.json')).json();
   state.table = new Uint8Array(await (await fetch(`data/${file}`)).arrayBuffer());
   state.tableHash = fnv1a(state.table.subarray(0, HASHED)).toString(16);
-  showVersion(archives);
-}
-
-function showVersion(archives) {
-  $('version').replaceChildren(' where ', ...archives.flatMap(({ name, size }, k) => [k ? ' and ' : '', element('code', { textContent: name }), ` is ${count(size)} bytes`]));
 }
 
 const opened = open();

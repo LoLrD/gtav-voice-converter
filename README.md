@@ -38,8 +38,7 @@ numbers, lengths and sample rates. There is no sound, text or any other part of 
 
 A result made for one version of the game does nothing on another: gtav-nx checks the size and the first 64 KB of the archive
 and plays the original voices if they differ. The page never asks for the game's files: it uses the first table of
-`data/tables.json`, for the game where `audio_misc.rpf` is 2,762,117,120 bytes and `audio_cs.rpf` is 666,355,712. For
-another version use the command line with `--sfx` or `--table`. To add a table:
+`data/tables.json`. For another version use the command line with `--sfx` or `--table`. To add a table:
 
 1. Run `node cli/table.mjs GAME_SFX_FOLDER data/table-NAME.bin`.
 2. Run `node cli/tables.mjs`, which updates the list.
