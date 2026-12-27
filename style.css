@@ -7,7 +7,6 @@
   --accent: #1f6b4a;
   --on-accent: #fff;
   --good: #1f6b4a;
-  --warn: #8a5a00;
   --bad: #a2291f;
   --shade: #e9ece6;
 }
@@ -22,7 +21,6 @@
     --accent: #6fc79b;
     --on-accent: #0f1f17;
     --good: #6fc79b;
-    --warn: #e0b354;
     --bad: #f08a7e;
     --shade: #28302c;
   }
@@ -60,7 +58,6 @@ aside li { padding: .55rem 0; border-top: 1px solid var(--line); }
 
 .steps section > :not([hidden]):not(:has(~ :not([hidden]))), .drop .buttons, #report > :last-child { margin-bottom: 0; }
 
-.tag { font-weight: 400; font-size: .85rem; color: var(--soft); }
 .hint { font-size: .9rem; color: var(--soft); }
 .numbers, table { font-variant-numeric: tabular-nums; }
 
@@ -89,7 +86,6 @@ td:last-child, th:last-child { text-align: right; padding-right: 0; white-space:
 
 progress { width: 100%; height: .7rem; accent-color: var(--accent); }
 .good { color: var(--good); font-weight: 600; }
-.warn { color: var(--warn); font-weight: 600; }
 .trouble { color: var(--bad); font-weight: 600; }
 .saved { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; padding: .6rem 0; border-top: 1px solid var(--line); }
 .saved span { color: var(--soft); }

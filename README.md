@@ -37,11 +37,12 @@ The result depends on where each line is in the game's own files. `data/table-1.
 numbers, lengths and sample rates. There is no sound, text or any other part of the game in it.
 
 A result made for one version of the game does nothing on another: gtav-nx checks the size and the first 64 KB of the archive
-and plays the original voices if they differ. `data/tables.json` lists the known versions. To add one:
+and plays the original voices if they differ. The page never asks for the game's files: it uses the first table of
+`data/tables.json`, for the game where `audio_misc.rpf` is 2,762,117,120 bytes and `audio_cs.rpf` is 666,355,712. For
+another version use the command line with `--sfx` or `--table`. To add a table:
 
-1. On the page press **Check my game files**, then **Use my game files** and **Save the table for this version**. Or run
-   `node cli/table.mjs GAME_SFX_FOLDER data/table-NAME.bin`.
-2. Put the file into `data/` and run `node cli/tables.mjs`, which updates the list.
+1. Run `node cli/table.mjs GAME_SFX_FOLDER data/table-NAME.bin`.
+2. Run `node cli/tables.mjs`, which updates the list.
 
 ## What voice packs work
 

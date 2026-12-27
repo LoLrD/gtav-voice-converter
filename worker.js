@@ -1,10 +1,10 @@
 import { openCore } from './lib/core.js';
-import { Finder, scanArchive } from './lib/game.js';
+import { Finder } from './lib/game.js';
 import { inspect } from './lib/inspect.js';
-import { ARCHIVES, FIRST_ID, makeBank } from './lib/job.js';
+import { FIRST_ID, makeBank } from './lib/job.js';
 import { archived, listArchive } from './lib/source.js';
 import { openFolder, wrap } from './lib/store.js';
-import { makeTable, openTable } from './lib/table.js';
+import { openTable } from './lib/table.js';
 import { overlayHead } from './lib/xmop.js';
 
 const PROGRESS_EVERY = 100;
@@ -89,20 +89,6 @@ const calls = {
     await target.mark('ready');
     for (const job of jobs) await target.remove(`${partOf(job.voice.name)}.json`);
     return { results, left };
-  },
-
-  async table({ files }, progress) {
-    const wrapped = files.map(wrap);
-    const total = files.reduce((sum, file) => sum + file.size, 0);
-    const archives = [];
-    let before = 0;
-    for (const [k, name] of ARCHIVES.entries()) {
-      archives.push(await scanArchive(name, wrapped[k], (done) => progress((before + done) / 2, total)));
-      before += files[k].size;
-    }
-    if (archives.some((archive) => !archive.banks.length)) throw new Error('these are not the sound files of GTA V for the Xbox 360');
-    const bytes = await makeTable(archives, wrapped, (done, all) => progress((1 + done / all) * total / 2, total));
-    return { bytes };
   },
 };
 

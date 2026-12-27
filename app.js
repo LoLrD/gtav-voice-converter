@@ -1,5 +1,4 @@
 import { WHY } from './lib/inspect.js';
-import { ARCHIVES } from './lib/job.js';
 import { runPool } from './lib/pool.js';
 import { deleteFolder, listFolders, openFolder } from './lib/store.js';
 import { fnv1a, HASHED } from './lib/xmop.js';
@@ -78,22 +77,13 @@ class Helper {
   }
 }
 
-const state = { tables: null, table: null, tableHash: null, pack: null, report: null, folder: null, running: false, paused: false, wake: null };
-
-async function loadTable(file) {
-  const bytes = new Uint8Array(await (await fetch(`data/${file}`)).arrayBuffer());
-  setTable(bytes);
-}
-
-function setTable(bytes) {
-  state.table = bytes;
-  state.tableHash = fnv1a(bytes.subarray(0, HASHED)).toString(16);
-}
+const state = { table: null, tableHash: null, pack: null, report: null, folder: null, running: false, paused: false, wake: null };
 
 async function open() {
-  state.tables = await (await fetch('data/tables.json')).json();
-  await loadTable(state.tables[0].file);
-  showVersion(state.tables[0].archives);
+  const [{ file, archives }] = await (await fetch('data/tables.json')).json();
+  state.table = new Uint8Array(await (await fetch(`data/${file}`)).arrayBuffer());
+  state.tableHash = fnv1a(state.table.subarray(0, HASHED)).toString(16);
+  showVersion(archives);
 }
 
 function showVersion(archives) {
@@ -304,50 +294,6 @@ function download(blob, name) {
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
-async function checkGame(files) {
-  const box = $('game-result');
-  box.hidden = false;
-  const mine = ARCHIVES.map((name) => files.find((file) => file.name.toLowerCase() === name));
-  if (mine.some((file) => !file)) {
-    box.replaceChildren(element('p', { className: 'warn', textContent: 'Pick both files at once: audio_misc.rpf and audio_cs.rpf.' }));
-    return;
-  }
-  await opened;
-  const marks = await Promise.all(mine.map(async (file) => ({ size: file.size, hash: fnv1a(new Uint8Array(await file.slice(0, HASHED).arrayBuffer())).toString(16) })));
-  const known = state.tables.find((table) => table.archives.every((archive, k) => archive.size === marks[k].size && archive.hash === marks[k].hash));
-  if (known) {
-    await loadTable(known.file);
-    showVersion(known.archives);
-    box.replaceChildren(element('p', { className: 'good', textContent: 'Your game files are the version we know. The result will work with them.' }));
-    if (state.report) await lookThrough();
-    return;
-  }
-  const button = element('button', { type: 'button', textContent: 'Use my game files' });
-  button.onclick = () => makeOwnTable(mine);
-  box.replaceChildren(element('p', { className: 'warn', textContent: 'Your game files are another version.' }), element('p', { textContent: 'The page can read them and make the result for your version. It takes about a minute, and the files stay on your computer.' }), element('div', { className: 'buttons' }, button));
-}
-
-async function makeOwnTable(files) {
-  if (state.running) return;
-  const box = $('game-result');
-  const note = element('p', { className: 'numbers', textContent: 'Reading your game files…' });
-  box.replaceChildren(note);
-  const helper = new Helper(null);
-  try {
-    const { bytes } = await helper.call('table', { files }, (done, total) => { note.textContent = `Reading your game files: ${Math.floor(done / total * 100)}%`; });
-    setTable(bytes);
-    showVersion(files.map(({ size }, k) => ({ name: ARCHIVES[k], size })));
-    const button = element('button', { type: 'button', className: 'plain', textContent: 'Save the table for this version' });
-    button.onclick = () => download(new Blob([bytes]), `table-${state.tableHash}.bin`);
-    box.replaceChildren(element('p', { className: 'good', textContent: 'Done. The result will be made for your version.' }), element('p', { textContent: 'You can help other players with the same version: save the table and send it to the project. It holds only numbers, no sound.' }), element('div', { className: 'buttons' }, button));
-    if (state.pack) await lookThrough();
-  } catch (error) {
-    box.replaceChildren(element('p', { className: 'trouble', textContent: `Your game files cannot be read: ${error.message}.` }));
-  } finally {
-    helper.close();
-  }
-}
-
 const markOf = (files) => files.map(({ name, file }) => [name, file.size, file.lastModified]);
 
 function packFromFiles(list) {
@@ -370,10 +316,8 @@ async function filesIn(entry, path = '') {
 
 $('pick-archive').onclick = () => $('archive').click();
 $('pick-folder').onclick = () => $('folder').click();
-$('pick-game').onclick = () => $('game').click();
 $('archive').onchange = ({ target }) => target.files[0] && choosePack(packFromArchive(target.files[0]));
 $('folder').onchange = ({ target }) => choosePack(packFromFiles([...target.files].map((file) => ({ name: file.webkitRelativePath || file.name, file }))));
-$('game').onchange = ({ target }) => checkGame([...target.files]);
 $('start').onclick = start;
 $('pause').onclick = () => {
   state.paused = true;

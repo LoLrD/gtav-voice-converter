@@ -35,19 +35,6 @@
       <div id="report" aria-live="polite" hidden></div>
     </section>
 
-    <section id="step-game">
-      <h2>Check your game version <span class="tag">optional</span></h2>
-      <p>The result is for the Xbox 360 game<span id="version"></span>. With other files nothing breaks: you hear the
-        original voices, and the log in <code>switch/gtav-nx/logs</code> says the file “was made for another version”.</p>
-      <div class="buttons">
-        <button type="button" id="pick-game" class="plain">Check my game files</button>
-        <input type="file" id="game" accept=".rpf" multiple hidden>
-      </div>
-      <p class="hint">Pick <code>audio_misc.rpf</code> and <code>audio_cs.rpf</code> together, from
-        <code>switch/gtav-nx/data/game/sfx</code>. Only the size and the first 64 KB are read.</p>
-      <div id="game-result" aria-live="polite" hidden></div>
-    </section>
-
     <section id="step-make">
       <h2>Convert</h2>
       <p id="make-note">Choose a voice pack first.</p>
@@ -94,6 +81,8 @@
       <li>A <b>gtav-nx newer than 0.3.0</b>, with support for voice mods.</li>
       <li>A computer with Chrome, Edge or another browser made from Chromium. Firefox and Safari have not been tried.</li>
       <li>Free disk space: about twice the size of the result.</li>
+      <li>The result fits the game<span id="version"></span>. With another version nothing breaks: you hear the original
+        voices.</li>
     </ul>
   </aside>
 </main>
