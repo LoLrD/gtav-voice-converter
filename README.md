@@ -3,19 +3,45 @@
 Turns a voice pack made for GTA V on PC into two files for [gtav-nx](https://github.com/LoLrD/gtav-nx), which plays the
 Xbox 360 version of the game. The voices are read from your own pack and nothing is uploaded.
 
+## The page
+
+`index.html` does everything in the browser: choose a voice pack, press Start, save the two files. It has no build step, so
+any web server that serves this folder will do:
+
+```bash
+python3 -m http.server 8931
+```
+
+Then open `http://localhost:8931/`. Tried in Chromium only. Work that was stopped goes on from the same place when you
+choose the same pack again.
+
 ## Command line
 
 Node.js 20 or newer:
 
 ```bash
-node cli/convert.mjs VOICES OUTPUT_FOLDER --sfx GAME_SFX_FOLDER
+node cli/convert.mjs VOICES OUTPUT_FOLDER
 ```
 
 - `VOICES`: a folder with `.awc` files, a `.zip` or a `.7z`. Installers are never run.
-- `GAME_SFX_FOLDER`: the folder with your own `audio_misc.rpf` and `audio_cs.rpf`. They are only read.
 - `OUTPUT_FOLDER` gets `audio_misc.rpf.xmop`, `audio_cs.rpf.xmop` and `left.csv`, the list of what stays in the game's language.
+- `--sfx GAME_SFX_FOLDER`: read your own `audio_misc.rpf` and `audio_cs.rpf` instead of the table. They are only read.
+- `--table FILE`: use another table.
 
-Stopped halfway? Run the same command again: finished files are kept.
+Stopped halfway? Run the same command again: finished files are kept. The page and the command make the same files, byte for
+byte.
+
+## The table of the game's files
+
+The result depends on where each line is in the game's own files. `data/table-1.bin` keeps that as numbers: places, line
+numbers, lengths and sample rates. There is no sound, text or any other part of the game in it.
+
+A result made for one version of the game does nothing on another: gtav-nx checks the size and the first 64 KB of the archive
+and plays the original voices if they differ. `data/tables.json` lists the known versions. To add one:
+
+1. On the page press **Check my game files**, then **Use my game files** and **Save the table for this version**. Or run
+   `node cli/table.mjs GAME_SFX_FOLDER data/table-NAME.bin`.
+2. Put the file into `data/` and run `node cli/tables.mjs`, which updates the list.
 
 ## What voice packs work
 
