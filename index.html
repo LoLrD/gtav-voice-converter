@@ -16,6 +16,8 @@
     uploaded, and there are no game sounds on this page.</p>
 </header>
 
+<p id="broken" class="trouble" role="alert" hidden>The page did not load whole. Reload it.</p>
+
 <main>
   <div class="steps">
     <section id="step-pack">
@@ -103,6 +105,6 @@
     <a href="thirdparty/minimp3/LICENSE">minimp3</a>: <a href="NOTICES.md">notices</a>. Not connected with Rockstar Games or
     Take-Two.</p>
 </footer>
-<script type="module" src="app.js"></script>
+<script type="module" src="app.js" onerror="document.getElementById('broken').hidden = false"></script>
 </body>
 </html>

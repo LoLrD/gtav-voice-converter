@@ -5,11 +5,11 @@ Xbox 360 version of the game. The voices are read from your own pack and nothing
 
 ## The page
 
-`index.html` does everything in the browser: choose a voice pack, press Start, save the two files. It has no build step, so
-any web server that serves this folder will do:
+`index.html` does everything in the browser: choose a voice pack, press Start, save the two files. It has no build step.
+To run it on your own computer:
 
 ```bash
-python3 -m http.server 8931
+node cli/serve.mjs
 ```
 
 Then open `http://localhost:8931/`. Tried in Chromium only. Work that was stopped goes on from the same place when you
