@@ -13,10 +13,10 @@ async function store(path, data) {
   await rename(`${path}.new`, path);
 }
 
-parentPort.on('message', async ({ name, voice, archive, bank, part }) => {
+parentPort.on('message', async ({ name, voice, archive, bank, part, leave }) => {
   try {
     const file = await open(voice);
-    const { blob, patches, ...rest } = await makeBank(core, file, archive && await shared(archive), bank, workerData);
+    const { blob, patches, ...rest } = await makeBank(core, file, archive && await shared(archive), bank, { ...workerData, leave });
     await file.close?.();
     await store(`${part}.blob`, blob);
     await store(`${part}.json`, JSON.stringify({ ...rest, patches: patches.map(([at, bytes]) => [at, Buffer.from(bytes).toString('base64')]) }));

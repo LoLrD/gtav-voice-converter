@@ -22,6 +22,7 @@ const { values: options, positionals } = parseArgs({
   options: {
     sfx: { type: 'string' },
     table: { type: 'string', default: fileURLToPath(new URL('../data/table-1.bin', import.meta.url)) },
+    leave: { type: 'string' },
     hints: { type: 'string', default: fileURLToPath(new URL('../data/hints.json', import.meta.url)) },
     jobs: { type: 'string', default: String(availableParallelism()) },
     bitrate: { type: 'string', default: '48000' },
@@ -30,7 +31,7 @@ const { values: options, positionals } = parseArgs({
 });
 const [source, out] = positionals.map((path) => resolve(path));
 if (!source || !out) {
-  console.error('node cli/convert.mjs VOICES OUTPUT_FOLDER [--sfx GAME_SFX_FOLDER | --table FILE] [--jobs N] [--bitrate 48000] [--seconds N]');
+  console.error('node cli/convert.mjs VOICES OUTPUT_FOLDER [--sfx GAME_SFX_FOLDER | --table FILE] [--leave LIST] [--jobs N] [--bitrate 48000] [--seconds N]');
   console.error('VOICES: a folder with .rpf or .awc files, an .rpf, a .zip or a .7z');
   process.exit(2);
 }
@@ -52,6 +53,17 @@ const { fits, skipped } = await inspect(new Finder(archives.flatMap((archive) =>
 const voices = new Map(fits.map(({ voice }) => [voice.name, voice]));
 const found = new Map(fits.map(({ voice, bank }) => [voice.name, bank]));
 const left = skipped.filter(({ why }) => why !== WHY.looped).flatMap(({ why, files }) => files.map((name) => [name, '', why]));
+const leave = options.leave ? await readLeave(options.leave) : new Map();
+
+async function readLeave(path) {
+  const list = new Map();
+  for (const line of (await readFile(path, 'utf8')).trim().split('\n').slice(1)) {
+    const [name, sound] = line.split(',');
+    if (!list.has(name)) list.set(name, []);
+    list.get(name).push(parseInt(sound, 16));
+  }
+  return list;
+}
 
 console.log(`voice files ${pack.voices.length}, for this game ${found.size}`);
 for (const { why, files } of skipped) console.log(`${files.length} files: ${why}`);
@@ -69,7 +81,7 @@ if (jobs.length) {
     }
     const bank = found.get(name);
     worker.postMessage({
-      name, voice: voices.get(name), archive: options.sfx && resolve(options.sfx, bank.archive), bank: bank.detail?.() ?? bank, part: partOf(name),
+      name, voice: voices.get(name), archive: options.sfx && resolve(options.sfx, bank.archive), bank: bank.detail?.() ?? bank, part: partOf(name), leave: leave.get(name),
     });
     const [answer] = await once(worker, 'message');
     if (answer.error) throw new Error(`${name}: ${answer.error}`);
