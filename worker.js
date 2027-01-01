@@ -2,7 +2,8 @@ import { openCore } from './lib/core.js';
 import { Finder } from './lib/game.js';
 import { inspect } from './lib/inspect.js';
 import { FIRST_ID, makeBank } from './lib/job.js';
-import { archived, listArchive } from './lib/source.js';
+import { isRpf } from './lib/rpf.js';
+import { archived, flowOf, listArchive, listRpfFile } from './lib/source.js';
 import { openFolder, wrap } from './lib/store.js';
 import { openTable } from './lib/table.js';
 import { overlayHead } from './lib/xmop.js';
@@ -26,27 +27,32 @@ function told(id) {
   };
 }
 
-async function voicesOf({ files, archive }) {
-  if (files) return { voices: files.map(({ name, file }) => ({ name, size: file.size, file })), open: (voice) => wrap(voice.file) };
-  const inner = wrap(archive);
-  const used = await core();
-  const { base, size, entries } = await listArchive(inner, used);
-  const voices = entries.map((entry) => ({ name: entry.name, size: entry.size, inside: { base, size }, entry }));
-  return { voices, open: (voice) => archived(inner, voice.inside, voice.entry, used) };
+const placed = ({ voices, refused }, file) => ({ voices: voices.map((voice) => ({ ...voice, file })), refused });
+
+async function packOf({ files, archive }) {
+  if (archive) return placed(await listArchive(wrap(archive), archive.name, await core()), archive);
+  const found = { voices: [], refused: [] };
+  for (const { name, file } of files) {
+    const { voices, refused } = isRpf(name) ? placed(await listRpfFile(wrap(file), name), file) : { voices: [{ name, size: file.size, file }], refused: [] };
+    found.voices.push(...voices);
+    found.refused.push(...refused);
+  }
+  return found;
 }
+
+const openVoice = async (voice) => (voice.entry ? archived(wrap(voice.file), voice, await core()) : wrap(voice.file));
 
 const calls = {
   async look({ pack }, progress) {
-    const { voices, open } = await voicesOf(pack);
+    const found = await packOf(pack);
     const banks = state.archives.flatMap((archive, a) => archive.banks.map((bank, b) => ({ ...bank, key: [a, b] })));
-    const { fits, ...report } = await inspect(new Finder(banks), voices, open, progress);
-    return { ...report, files: voices.length, jobs: fits.map(({ voice, bank }) => ({ voice, archive: bank.archive, key: bank.key })) };
+    const { fits, ...report } = await inspect(new Finder(banks), found, openVoice, (bank) => bank.detail(), progress);
+    return { ...report, files: found.voices.length, jobs: fits.map(({ voice, bank }) => ({ voice, archive: bank.archive, key: bank.key, flow: flowOf(voice) })) };
   },
 
-  async make({ job: { voice, key: [a, b] }, archive, folder, options }) {
-    const file = voice.entry ? archived(wrap(archive), voice.inside, voice.entry, await core()) : wrap(voice.file);
+  async make({ job: { voice, key: [a, b] }, folder, options }) {
     const { archive: name, detail } = state.archives[a].banks[b];
-    const { blob, patches, ...rest } = await makeBank(await core(), file, null, { ...detail(), archive: name }, options);
+    const { blob, patches, ...rest } = await makeBank(await core(), await openVoice(voice), null, { ...detail(), archive: name }, options);
     const target = await openFolder(folder);
     const part = partOf(voice.name);
     const texts = patches.map(([at, bytes]) => [at, Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')]);

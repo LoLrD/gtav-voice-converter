@@ -1,6 +1,6 @@
 import { once } from 'node:events';
 import { existsSync } from 'node:fs';
-import { mkdir, open, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, open, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { availableParallelism } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -8,13 +8,14 @@ import { parseArgs } from 'node:util';
 import { Worker } from 'node:worker_threads';
 
 import { openCore } from '../lib/core.js';
-import { Finder, scanArchive } from '../lib/game.js';
-import { ARCHIVES, FIRST_ID, look } from '../lib/job.js';
+import { bankDetail, Finder, scanArchive } from '../lib/game.js';
+import { inspect, WHY } from '../lib/inspect.js';
+import { ARCHIVES, FIRST_ID } from '../lib/job.js';
 import { runPool } from '../lib/pool.js';
-import { archived, listArchive } from '../lib/source.js';
+import { flowOf } from '../lib/source.js';
 import { openTable } from '../lib/table.js';
 import { overlayHead } from '../lib/xmop.js';
-import { listVoices, openFile } from './files.mjs';
+import { listPack, voiceOpener } from './files.mjs';
 
 const { values: options, positionals } = parseArgs({
   allowPositionals: true,
@@ -27,10 +28,10 @@ const { values: options, positionals } = parseArgs({
     seconds: { type: 'string', default: 'Infinity' },
   },
 });
-const [pack, out] = positionals.map((path) => resolve(path));
-if (!pack || !out) {
+const [source, out] = positionals.map((path) => resolve(path));
+if (!source || !out) {
   console.error('node cli/convert.mjs VOICES OUTPUT_FOLDER [--sfx GAME_SFX_FOLDER | --table FILE] [--jobs N] [--bitrate 48000] [--seconds N]');
-  console.error('VOICES: a folder with .awc files, a .zip or a .7z');
+  console.error('VOICES: a folder with .rpf or .awc files, an .rpf, a .zip or a .7z');
   process.exit(2);
 }
 
@@ -41,44 +42,19 @@ const work = join(out, `work-${bitrate}`);
 await mkdir(work, { recursive: true });
 const partOf = (name) => join(work, name.replaceAll(/[\\/]/g, '~'));
 
-const archives = options.sfx ? await scanAll(options.sfx) : await openTable(await readFile(options.table));
-const finder = new Finder(archives.flatMap((archive) => archive.banks));
 const core = await openCore(await readFile(new URL('../wasm/voice.wasm', import.meta.url)));
-const voices = await listPack(pack);
-const found = new Map();
-const left = [];
-for (const [name, voice] of voices) {
-  const file = voice.entry ? archived(voice.file, voice.inside, voice.entry, core) : await openFile(voice.path);
-  const { bank, why } = await look(finder, file);
-  await file.close?.();
-  if (why) left.push([name, '', why]);
-  else found.set(name, bank);
-}
+const { open: openVoice, shared } = voiceOpener(core);
+const gameFile = (name) => shared(resolve(options.sfx, name));
+const archives = options.sfx ? await Promise.all(ARCHIVES.map(async (name) => scanArchive(name, await gameFile(name)))) : await openTable(await readFile(options.table));
+const detailOf = async (bank) => bank.detail?.() ?? bankDetail(await gameFile(bank.archive), bank);
+const pack = await listPack(source, core, shared);
+const { fits, skipped } = await inspect(new Finder(archives.flatMap((archive) => archive.banks)), pack, openVoice, detailOf);
+const voices = new Map(fits.map(({ voice }) => [voice.name, voice]));
+const found = new Map(fits.map(({ voice, bank }) => [voice.name, bank]));
+const left = skipped.filter(({ why }) => why !== WHY.looped).flatMap(({ why, files }) => files.map((name) => [name, '', why]));
 
-async function scanAll(folder) {
-  const scanned = [];
-  for (const name of ARCHIVES) {
-    const file = await openFile(join(folder, name));
-    scanned.push(await scanArchive(name, file));
-    await file.close();
-  }
-  return scanned;
-}
-
-async function listPack(path) {
-  if ((await stat(path)).isDirectory()) return new Map((await listVoices(path)).map((name) => [name, { path: join(path, name) }]));
-  const file = await openFile(path);
-  const { base, size, entries } = await listArchive(file, core);
-  return new Map(entries.map((entry) => [entry.name, { path, file, inside: { base, size }, entry }]));
-}
-
-console.log(`voice files ${voices.size}, for this game ${found.size}`);
-
-const taken = new Map();
-for (const [name, bank] of found) {
-  if (taken.has(bank)) throw new Error(`${name} and ${taken.get(bank)} replace the same game file`);
-  taken.set(bank, name);
-}
+console.log(`voice files ${pack.voices.length}, for this game ${found.size}`);
+for (const { why, files } of skipped) console.log(`${files.length} files: ${why}`);
 
 const jobs = [...found.keys()].filter((name) => !['json', 'blob'].every((kind) => existsSync(`${partOf(name)}.${kind}`)));
 console.log(`done before ${found.size - jobs.length}, to do ${jobs.length}`);
@@ -92,11 +68,12 @@ if (jobs.length) {
       return;
     }
     const bank = found.get(name);
-    const { path, inside, entry } = voices.get(name);
-    worker.postMessage({ name, voice: { path, inside, entry }, archive: options.sfx && resolve(options.sfx, bank.archive), bank: bank.detail?.() ?? bank, part: partOf(name) });
+    worker.postMessage({
+      name, voice: voices.get(name), archive: options.sfx && resolve(options.sfx, bank.archive), bank: bank.detail?.() ?? bank, part: partOf(name),
+    });
     const [answer] = await once(worker, 'message');
     if (answer.error) throw new Error(`${name}: ${answer.error}`);
-  });
+  }, (name) => flowOf(voices.get(name)));
   await Promise.all(workers.map((worker) => worker.terminate()));
   if (unfinished) {
     console.log(`${unfinished} left`);

@@ -1,9 +1,10 @@
 import { WHY } from './lib/inspect.js';
 import { runPool } from './lib/pool.js';
+import { isPack } from './lib/source.js';
 import { deleteFolder, listFolders, openFolder } from './lib/store.js';
 import { fnv1a, HASHED } from './lib/xmop.js';
 
-const VERSION = 1;
+const VERSION = 2;
 const BITRATE = 48000;
 const MOST_WORKERS = 8;
 const SPACE_SHARE = 2;
@@ -128,7 +129,7 @@ function showReport() {
   const { lines, scenes, resultBytes, skipped, jobs, files } = state.report;
   const box = $('report');
   if (!jobs.length) {
-    const why = files ? 'None of its files can be used:' : 'There are no .awc files in it. If the pack is in .rpf files, unpack them first.';
+    const why = files || skipped.length ? 'None of its files can be used:' : 'There are no .rpf or .awc files in it.';
     box.replaceChildren(element('p', { className: 'trouble', textContent: `This pack does not fit. ${why}` }), ...(skipped.length ? [skippedTable(skipped)] : []));
     return;
   }
@@ -213,12 +214,13 @@ async function start() {
       helpers.push(new Helper(state.table));
       await helpers.at(-1).ready;
     }
-    await runPool([...state.left].sort((a, b) => b.voice.size - a.voice.size), helpers, async (helper, job) => {
+    const order = state.left.some(({ flow }) => flow !== null) ? state.left : [...state.left].sort((a, b) => b.voice.size - a.voice.size);
+    await runPool(order, helpers, async (helper, job) => {
       if (state.paused) return;
-      await helper.call('make', { job, archive: state.pack.archive, folder: state.folder, options });
+      await helper.call('make', { job, folder: state.folder, options });
       done += job.voice.size;
       show();
-    });
+    }, ({ flow }) => flow);
     if (!state.paused) await join(helpers[0]);
   } catch (error) {
     trouble(error);
@@ -292,11 +294,13 @@ function download(blob, name) {
 const markOf = (files) => files.map(({ name, file }) => [name, file.size, file.lastModified]);
 
 function packFromFiles(list) {
-  const voices = list.filter(({ name }) => name.toLowerCase().endsWith('.awc')).sort((a, b) => (a.name < b.name ? -1 : 1));
-  return { name: `${plural(voices.length, '.awc file')}`, files: voices, mark: markOf(voices) };
+  const voices = list.filter(({ name }) => isPack(name)).sort((a, b) => (a.name < b.name ? -1 : 1));
+  return { name: plural(voices.length, 'file'), files: voices, mark: markOf(voices) };
 }
 
 const packFromArchive = (file) => ({ name: file.name, archive: file, mark: [file.name, file.size, file.lastModified] });
+
+const packFromChosen = (list) => (list.length === 1 && !isPack(list[0].name) ? packFromArchive(list[0].file) : packFromFiles(list));
 
 async function filesIn(entry, path = '') {
   if (entry.isFile) return [{ name: path + entry.name, file: await new Promise((resolve, reject) => { entry.file(resolve, reject); }) }];
@@ -311,7 +315,7 @@ async function filesIn(entry, path = '') {
 
 $('pick-archive').onclick = () => $('archive').click();
 $('pick-folder').onclick = () => $('folder').click();
-$('archive').onchange = ({ target }) => target.files[0] && choosePack(packFromArchive(target.files[0]));
+$('archive').onchange = ({ target }) => target.files.length && choosePack(packFromChosen([...target.files].map((file) => ({ name: file.name, file }))));
 $('folder').onchange = ({ target }) => choosePack(packFromFiles([...target.files].map((file) => ({ name: file.webkitRelativePath || file.name, file }))));
 $('start').onclick = start;
 $('pause').onclick = () => {
@@ -338,10 +342,5 @@ $('drop').ondrop = async (event) => {
   event.preventDefault();
   $('drop').classList.remove('over');
   const entries = [...event.dataTransfer.items].map((item) => item.webkitGetAsEntry()).filter(Boolean);
-  if (entries.length === 1 && entries[0].isFile && !entries[0].name.toLowerCase().endsWith('.awc')) {
-    const [{ file }] = await filesIn(entries[0]);
-    await choosePack(packFromArchive(file));
-    return;
-  }
-  await choosePack(packFromFiles((await Promise.all(entries.map((entry) => filesIn(entry)))).flat()));
+  await choosePack(packFromChosen((await Promise.all(entries.map((entry) => filesIn(entry)))).flat()));
 };
