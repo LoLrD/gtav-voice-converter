@@ -28,12 +28,13 @@ if (!list) {
   process.exit(2);
 }
 
-const RATE = 4000;
-const SEARCH = 48;
-const STEP = 2;
+const RATE = 8000;
+const SEARCH = 96;
+const STEP = 4;
+const SMOOTHED = 4;
 const SAME = 0.5;
 const WINDOW = 2 * RATE;
-const QUIET = 1e-5;
+const QUIET = 1e-4;
 const SCENE_SAME = 0.9;
 const SCENE_GAIN = 0.8;
 
@@ -41,31 +42,40 @@ function thinned(pcm, rate, start, count) {
   const sums = new Float64Array(pcm.length + 1);
   for (let i = 0; i < pcm.length; ++i) sums[i + 1] = sums[i] + pcm[i];
   const step = rate / RATE;
-  const sumAt = (at) => {
-    const place = Math.min(Math.max(at, 0), pcm.length);
+  const reached = new Float64Array(count + SMOOTHED);
+  for (let i = 0; i < reached.length; ++i) {
+    const place = Math.min(Math.max(start + i * step, 0), pcm.length);
     const whole = Math.min(Math.floor(place), pcm.length - 1);
-    return sums[whole] + (sums[whole + 1] - sums[whole]) * (place - whole);
-  };
-  return Float32Array.from({ length: count }, (_, i) => (sumAt(start + (i + 1) * step) - sumAt(start + i * step)) / step);
+    reached[i] = sums[whole] + (sums[whole + 1] - sums[whole]) * (place - whole);
+  }
+  const out = new Float32Array(count);
+  for (let i = 0; i < count; ++i) out[i] = (reached[i + SMOOTHED] - reached[i]) / (SMOOTHED * step);
+  return out;
 }
 
-function likeness(ours, theirs, from, to, lag) {
+function likeness(ours, theirs, from, to, lag, step) {
   let [both, mine, other] = [0, 0, 0];
-  for (let i = from; i < to; ++i) {
-    const [a, b] = [ours[i], theirs[i + lag]];
+  for (let i = from; i < to; i += step) {
+    const a = ours[i];
+    const b = theirs[i + lag];
     both += a * b;
     mine += a * a;
     other += b * b;
   }
-  return { alike: both / Math.sqrt(mine * other || 1), gain: both / (mine || 1), power: mine / (to - from) };
+  return { alike: both / Math.sqrt(mine * other || 1), gain: both / (mine || 1), power: Math.max(mine, other) * step / (to - from) };
 }
 
 function nearest(ours, theirs, from, to) {
-  const at = (lag) => ({ lag, ...likeness(ours, theirs, from, to, lag) });
-  const better = (a, b) => (b.alike > a.alike ? b : a);
-  let best = at(0);
-  for (let lag = STEP; lag <= 2 * SEARCH; lag += STEP) best = better(best, at(lag));
-  return [best.lag - 1, best.lag + 1].filter((lag) => lag >= 0 && lag <= 2 * SEARCH).map(at).reduce(better, best);
+  const search = (first, last, step) => {
+    let best = { alike: -1 };
+    for (let lag = first; lag <= last; lag += step) {
+      const found = likeness(ours, theirs, from, to, lag, step);
+      if (found.alike > best.alike) best = { lag, ...found };
+    }
+    return best;
+  };
+  const { lag } = search(0, 2 * SEARCH, STEP);
+  return search(Math.max(lag - STEP, 0), Math.min(lag + STEP, 2 * SEARCH), 1);
 }
 
 const aligned = (voice, start, count) => thinned(voice.pcm, voice.rate, start * voice.rate - SEARCH * voice.rate / RATE, count + 2 * SEARCH);

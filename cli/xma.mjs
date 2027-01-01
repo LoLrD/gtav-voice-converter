@@ -38,15 +38,16 @@ function riff(size, rate, samples) {
 
 export async function decodeXma(parts, rate, samples) {
   const size = parts.reduce((sum, part) => sum + part.length, 0);
-  const ffmpeg = spawn('ffmpeg', COMMAND, { stdio: ['pipe', 'pipe', 'inherit'] });
+  const ffmpeg = spawn('ffmpeg', COMMAND, { stdio: ['pipe', 'pipe', 'ignore'] });
   const ended = new Promise((resolve, reject) => {
     ffmpeg.on('error', () => reject(new Error('ffmpeg is needed for this')));
     ffmpeg.on('close', resolve);
   });
   ffmpeg.stdin.end(Buffer.concat([riff(size, tableRate(rate), samples), ...parts]));
   const [heard] = await Promise.all([buffer(ffmpeg.stdout), ended]);
-  const pcm = new Float32Array(samples);
   const count = Math.min(heard.length >> 2, samples - FRAME);
+  if (count < samples - 2 * FRAME) throw new Error('ffmpeg did not decode the whole sound');
+  const pcm = new Float32Array(samples);
   pcm.set(new Float32Array(heard.buffer.slice(heard.byteOffset, heard.byteOffset + count * 4)), FRAME);
   return pcm;
 }
