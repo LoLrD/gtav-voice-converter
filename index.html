@@ -23,12 +23,12 @@
     <section id="step-pack">
       <h2>Choose the voice pack</h2>
       <div id="drop" class="drop">
-        <p>Drop a <b>.zip</b>, a <b>.7z</b> or a folder with <b>.awc</b> files here</p>
+        <p>Drop a folder with <b>.rpf</b> or <b>.awc</b> files, a <b>.zip</b> or a <b>.7z</b> here</p>
         <div class="buttons">
-          <button type="button" id="pick-archive">Choose a file</button>
+          <button type="button" id="pick-archive">Choose files</button>
           <button type="button" id="pick-folder" class="plain">Choose a folder</button>
         </div>
-        <input type="file" id="archive" accept=".zip,.7z" hidden>
+        <input type="file" id="archive" accept=".zip,.7z,.rpf" multiple hidden>
         <input type="file" id="folder" webkitdirectory hidden>
       </div>
       <p class="hint">Installers (.exe) are never run. If the pack has one, look for the .7z or .zip next to it.</p>
@@ -70,10 +70,11 @@
     <ul>
       <li>Packs for GTA V on PC, in any language, that <b>replace the game’s own lines</b>. Mods that play their own sounds
         over the game do not work.</li>
-      <li>The files inside are <b>.awc</b>, with the original numbers of the lines. If the pack is in .rpf files, unpack them
-        first, for example with OpenIV.</li>
+      <li>The voices are in <b>.rpf</b> archives or in <b>.awc</b> files, with the original numbers of the lines. Archives
+        encrypted by the game are named and skipped.</li>
+      <li>Speech, cutscenes and the police radio are converted. Radio stations with their news and adverts are not yet.</li>
       <li>The sound inside is <b>MP3, ADPCM or PCM</b>. Other formats are named and skipped.</li>
-      <li>Tried with a pack for GTA V <b>Enhanced</b>. Packs for Legacy should work, but nobody has tried one yet.</li>
+      <li>Tried with two packs: one of .awc files with MP3 sound and one of .rpf archives with ADPCM sound.</li>
       <li>Lines the Xbox 360 game does not have are skipped. Lines the pack does not have stay in the game’s language.</li>
     </ul>
     <h2>What you need</h2>

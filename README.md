@@ -27,13 +27,27 @@ Node.js 20 or newer:
 node cli/convert.mjs VOICES OUTPUT_FOLDER
 ```
 
-- `VOICES`: a folder with `.awc` files, a `.zip` or a `.7z`. Installers are never run.
+- `VOICES`: a folder with `.rpf` or `.awc` files, one `.rpf`, a `.zip` or a `.7z`. Nothing has to be unpacked first, except
+  `.rpf` files inside a `.7z`. Installers are never run.
 - `OUTPUT_FOLDER` gets `audio_misc.rpf.xmop`, `audio_cs.rpf.xmop` and `left.csv`, the list of what stays in the game's language.
 - `--sfx GAME_SFX_FOLDER`: read your own `audio_misc.rpf` and `audio_cs.rpf` instead of the table. They are only read.
 - `--table FILE`: use another table.
+- `--leave LIST.csv`: leave these sounds as they are in the game.
 
 Stopped halfway? Run the same command again: finished files are kept. The page and the command make the same files, byte for
 byte.
+
+Some packs are whole archives of the game, and a part of their lines is still in the game's own language. Converted again,
+those only take space and lose quality. With your own `audio_misc.rpf` and `audio_cs.rpf` and `ffmpeg` they can be found and
+left out:
+
+```bash
+node cli/same.mjs VOICES GAME_SFX_FOLDER LIST.csv
+node cli/convert.mjs VOICES OUTPUT_FOLDER --leave LIST.csv
+```
+
+`same.mjs` compares the sound itself: a line goes on the list when it is the game's own line. A cutscene goes there only when
+nothing in it was changed.
 
 ## The table of the game's files
 
@@ -50,7 +64,10 @@ and plays the original voices if they differ. The page never asks for the game's
 ## What voice packs work
 
 - Packs for GTA V on PC in any language that replace the game's own lines. Mods that play their own sounds do not work.
-- `.awc` files with the original numbers of the lines. Unpack `.rpf` files first.
+- `.rpf` archives or `.awc` files with the original numbers of the lines. An archive encrypted by the game is named and
+  skipped: unpack it with OpenIV.
+- Speech, cutscenes and the police radio. Radio stations, their news and adverts are not converted yet: they are in
+  `audio_radio.rpf`, and the table does not have it.
 - MP3, ADPCM and PCM sound inside.
 - Lines that the Xbox 360 version does not have are skipped.
 
